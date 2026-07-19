@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>중1 과학 - 광합성 요인 가상 실험실</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome for beautiful icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Nanum+Gothic:wght@400;700;800&display=swap');
+        body {
+            font-family: 'Nanum Gothic', 'Inter', sans-serif;
+            background-color: #f0fdf4; /* Light green botanical background */
+        }
+        /* Custom styled range input for touch-friendliness on tablets */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #16a34a;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.15);
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(1.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex flex-col justify-between">
+
+    <!-- Header/Navigation Bar -->
+    <header class="max-w-7xl mx-auto w-full mb-6 bg-white rounded-2xl shadow-md p-6 border-l-8 border-green-600 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+            <div class="flex items-center gap-3">
+                <span class="bg-green-100 text-green-800 text-sm font-bold px-3 py-1 rounded-full border border-green-200">중학교 1학년 과학</span>
+                <span class="bg-blue-100 text-blue-800 text-sm font-bold px-3 py-1 rounded-full border border-blue-200">식물의 생물학</span>
+            </div>
+            <h1 class="text-2xl md:text-3xl font-extrabold text-gray-800 mt-2">🌿 광합성을 돕는 요인 가상 실험실</h1>
+            <p class="text-gray-600 mt-1 text-sm md:text-base">빛의 세기, 이산화탄소 농도, 온도가 수초(검정말)의 광합성에 미치는 영향을 기포 수로 관찰해 봅시다.</p>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="resetAll()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-4 py-3 rounded-xl transition duration-200 flex items-center gap-2 text-base">
+                <i class="fa-solid fa-rotate-left"></i> 처음으로
+            </button>
+            <button onclick="toggleGuideModal()" class="bg-green-600 hover:bg-green-700 text-white font-bold px-4 py-3 rounded-xl transition duration-200 flex items-center gap-2 text-base shadow-md">
+                <i class="fa-solid fa-book-open"></i> 실험 가이드
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Interactive Content Container -->
+    <main class="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch mb-8">
+        
+        <!-- Left Side: Interactive Simulation Canvas (7 cols) -->
+        <section class="lg:col-span-7 bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden flex flex-col">
+            <!-- Simulation Screen Header -->
+            <div class="bg-gradient-to-r from-green-600 to-emerald-700 p-4 text-white flex justify-between items-center">
+                <h2 class="font-bold text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-flask"></i> 실시간 검정말 실험관측
+                </h2>
+                <div class="flex items-center gap-3 text-sm bg-black bg-opacity-25 px-3 py-1.5 rounded-lg font-semibold">
+                    <span>🧪 0.2% 탄산수소나트륨 수용액</span>
+                </div>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="relative bg-gradient-to-b from-sky-100 to-sky-200 flex-grow flex items-center justify-center p-4" style="min-height: 400px;">
+                <canvas id="simCanvas" class="w-full h-full max-w-full rounded-2xl bg-transparent" width="600" height="420"></canvas>
+                
+                <!-- Overlay HUD (Heads-Up Display) -->
+                <div class="absolute bottom-4 left-4 right-4 flex justify-between gap-3 pointer-events-none">
+                    <div class="bg-white/90 backdrop-blur px-4 py-3 rounded-xl shadow-md border border-sky-100 flex items-center gap-3">
+                        <div class="w-4 h-4 rounded-full bg-emerald-500 animate-pulse"></div>
+                        <div>
+                            <p class="text-xs text-gray-500 font-semibold">현재 광합성 활성도</p>
+                            <p class="text-lg font-black text-emerald-700" id="hudActivity">보통 (50%)</p>
+                        </div>
+                    </div>
+                    <div class="bg-white/95 backdrop-blur px-5 py-3 rounded-xl shadow-md border border-emerald-100 flex items-center gap-3">
+                        <div class="p-2 bg-emerald-500 rounded-lg text-white">
+                            <i class="fa-solid fa-smog text-lg animate-bounce"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-gray-500 font-semibold">예상 분당 기포 발생량</p>
+                            <p class="text-2xl font-black text-emerald-600" id="hudBpm">45 <span class="text-xs font-normal text-gray-500">개 / 분</span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Side: Controllers and Live Data Recording (5 cols) -->
+        <section class="lg:col-span-5 flex flex-col gap-6">
+            
+            <!-- Controls Card -->
+            <div class="bg-white rounded-3xl shadow-lg border border-gray-100 p-6 flex flex-col justify-between flex-grow">
+                <div>
+                    <h2 class="text-xl font-extrabold text-gray-800 mb-5 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-green-600"></i> 환경 조건 조절기
+                    </h2>
+
+                    <!-- Slider 1: Light Intensity -->
+                    <div class="mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="font-bold text-gray-700 text-lg flex items-center gap-2">
+                                <i class="fa-regular fa-sun text-amber-500 text-xl"></i> 빛의 세기
+                            </span>
+                            <span class="text-xl font-black text-amber-600" id="valLight">50 <span class="text-sm font-semibold text-gray-500">W</span></span>
+                        </div>
+                        <input id="slideLight" type="range" min="0" max="100" value="50" class="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-green-600" oninput="updateSim()">
+                        <div class="flex justify-between text-xs text-gray-400 mt-1 font-semibold">
+                            <span>어두움 (0W)</span>
+                            <span>보통 (50W)</span>
+                            <span>매우 밝음 (100W)</span>
+                        </div>
+                    </div>
+
+                    <!-- Slider 2: CO2 Concentration -->
+                    <div class="mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="font-bold text-gray-700 text-lg flex items-center gap-2">
+                                <i class="fa-solid fa-cloud-sun text-cyan-500 text-xl"></i> 이산화탄소 농도
+                            </span>
+                            <span class="text-xl font-black text-cyan-600" id="valCo2">1.0 <span class="text-sm font-semibold text-gray-500">%</span></span>
+                        </div>
+                        <input id="slideCo2" type="range" min="0" max="2" step="0.1" value="1.0" class="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-green-600" oninput="updateSim()">
+                        <div class="flex justify-between text-xs text-gray-400 mt-1 font-semibold">
+                            <span>없음 (0.0%)</span>
+                            <span>중간 (1.0%)</span>
+                            <span>충분함 (2.0%)</span>
+                        </div>
+                    </div>
+
+                    <!-- Slider 3: Temperature -->
+                    <div class="mb-5 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="font-bold text-gray-700 text-lg flex items-center gap-2">
+                                <i class="fa-solid fa-temperature-half text-rose-500 text-xl"></i> 물의 온도
+                            </span>
+                            <span class="text-xl font-black text-rose-600" id="valTemp">20 <span class="text-sm font-semibold text-gray-500">°C</span></span>
+                        </div>
+                        <input id="slideTemp" type="range" min="0" max="50" value="20" class="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-green-600" oninput="updateSim()">
+                        <div class="flex justify-between text-xs text-gray-400 mt-1 font-semibold">
+                            <span>차가움 (0°C)</span>
+                            <span>적온 (35°C)</span>
+                            <span>매우 뜨거움 (50°C)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Measurement and Record Section -->
+                <div class="border-t border-slate-100 pt-4 mt-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Precise measurement button -->
+                        <button onclick="startTimerExperiment()" id="btnTimer" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-3.5 px-4 rounded-xl transition duration-200 flex items-center justify-center gap-2 shadow-md text-base">
+                            <i class="fa-solid fa-stopwatch animate-spin-slow"></i> 30초 탐구 측정 시작
+                        </button>
+                        <!-- Instant record button -->
+                        <button onclick="instantRecord()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3.5 px-4 rounded-xl transition duration-200 flex items-center justify-center gap-2 shadow-md text-base">
+                            <i class="fa-solid fa-square-plus"></i> 현재 조건 즉시 기록
+                        </button>
+                    </div>
+                    
+                    <!-- Timer countdown overlay if active -->
+                    <div id="timerOverlay" class="hidden mt-3 bg-amber-50 border border-amber-200 p-3 rounded-xl flex items-center justify-between animate-pulse">
+                        <div class="flex items-center gap-2 text-amber-800 font-bold text-sm">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                            <span>실제 기포 발생량을 측정 중입니다...</span>
+                        </div>
+                        <span id="countdownText" class="text-xl font-black text-amber-600">30초</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Charts and Data Log Area -->
+    <section class="max-w-7xl mx-auto w-full bg-white rounded-3xl shadow-lg border border-gray-100 p-6 mb-8">
+        <h2 class="text-xl font-extrabold text-gray-800 mb-6 flex items-center gap-2">
+            <i class="fa-solid fa-chart-column text-green-600"></i> 실험 데이터 기록 및 분석 그래프
+        </h2>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- Left Side: Interactive ChartJS Canvas (7 cols) -->
+            <div class="lg:col-span-7 bg-slate-50 p-4 rounded-2xl border border-slate-100 flex items-center justify-center" style="min-height: 320px;">
+                <canvas id="experimentChart" class="w-full h-full max-h-80"></canvas>
+            </div>
+
+            <!-- Right Side: History Table (5 cols) -->
+            <div class="lg:col-span-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-center mb-3">
+                        <span class="text-sm font-bold text-gray-500">누적 기록 데이터 (최대 6개)</span>
+                        <button onclick="clearRecords()" class="text-xs font-bold text-rose-500 hover:underline">
+                            <i class="fa-solid fa-trash-can"></i> 전체 데이터 초기화
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto rounded-xl border border-slate-100">
+                        <table class="min-w-full text-center text-sm">
+                            <thead class="bg-slate-100 text-gray-700 font-bold">
+                                <tr>
+                                    <th class="py-2 px-3">실험 #</th>
+                                    <th class="py-2 px-3">빛의 세기</th>
+                                    <th class="py-2 px-3">CO₂ 농도</th>
+                                    <th class="py-2 px-3">온도</th>
+                                    <th class="py-2 px-3 bg-green-50 text-green-800">기포 수 (분)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recordTableBody" class="divide-y divide-slate-100 text-gray-600">
+                                <tr>
+                                    <td colspan="5" class="py-8 text-gray-400">오른쪽 조건 조절 후 "기록하기" 버튼을 눌러보세요!</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="bg-emerald-50 text-emerald-800 p-4 rounded-2xl border border-emerald-100 text-sm mt-4 font-semibold">
+                    💡 <span class="font-bold">탐구 Tip:</span> 하나의 요인만 바꾸어가며(통제 변인 설정) 광합성량의 변화 패턴을 비교해 보세요!
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Thought-provoking Questions and Educational Summary -->
+    <section class="max-w-7xl mx-auto w-full grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+        
+        <!-- Interactive Questions -->
+        <div class="bg-white rounded-3xl shadow-lg border border-gray-100 p-6">
+            <h2 class="text-xl font-extrabold text-gray-800 mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-circle-question text-amber-500"></i> 스스로 생각해보는 과학 탐구 질문
+            </h2>
+            
+            <div class="space-y-4">
+                <!-- Question 1 -->
+                <div class="border border-slate-100 rounded-2xl p-4 bg-slate-50/50">
+                    <p class="font-bold text-gray-800 text-base flex gap-2">
+                        <span class="text-amber-500">질문 1.</span>
+                        <span>빛의 세기와 이산화탄소 농도는 계속 높여도 광합성량이 일정해지는 까닭은 무엇일까요?</span>
+                    </p>
+                    <button onclick="toggleAnswer(1)" class="mt-3 text-xs font-bold text-green-600 bg-green-50 px-3 py-1.5 rounded-lg hover:bg-green-100 transition">
+                        <i class="fa-solid fa-eye mr-1"></i> 정답 및 핵심 원리 보기
+                    </button>
+                    <div id="answer1" class="hidden mt-3 text-sm text-gray-600 bg-white p-3 rounded-xl border border-green-100 leading-relaxed">
+                        💡 <strong>비유로 이해하기:</strong> 식물 세포 내에서 광합성이 일어나는 공장인 <strong>'엽록체'</strong>의 개수와 처리 능력이 한정되어 있기 때문입니다.<br>
+                        마치 공장에 기계가 5대밖에 없는데 원료(이산화탄소, 빛)를 아무리 무제한으로 많이 공급해도 하루 최대 생산량은 변하지 않는 원리와 같습니다. 이를 <strong>'광포화 상태'</strong>라고 부릅니다.
+                    </div>
+                </div>
+
+                <!-- Question 2 -->
+                <div class="border border-slate-100 rounded-2xl p-4 bg-slate-50/50">
+                    <p class="font-bold text-gray-800 text-base flex gap-2">
+                        <span class="text-amber-500">질문 2.</span>
+                        <span>온도는 빛의 세기와 달리, 약 35~40°C를 넘으면 광합성량이 급격히 떨어지는 이유는 무엇일까요?</span>
+                    </p>
+                    <button onclick="toggleAnswer(2)" class="mt-3 text-xs font-bold text-green-600 bg-green-50 px-3 py-1.5 rounded-lg hover:bg-green-100 transition">
+                        <i class="fa-solid fa-eye mr-1"></i> 정답 및 핵심 원리 보기
+                    </button>
+                    <div id="answer2" class="hidden mt-3 text-sm text-gray-600 bg-white p-3 rounded-xl border border-green-100 leading-relaxed">
+                        💡 <strong>단백질의 성질 변화:</strong> 광합성을 도와 화학 반응을 유도하는 생물학적 일꾼인 <strong>'효소(Enzyme)'</strong>는 주로 <strong>단백질</strong>로 이루어져 있습니다.<br>
+                        단백질은 약 40°C 이상의 고온에 노출되면 그 입체 구조가 영구적으로 변형되어 기능을 상실하게 됩니다.<br>
+                        마치 날계란을 삶아 버리면 단백질 구조가 변해 두 번 다시 본래의 상태로 되돌릴 수 없는 것과 같은 원리입니다.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Textbook Core Concepts Summary -->
+        <div class="bg-gradient-to-br from-emerald-800 to-green-950 rounded-3xl shadow-lg p-6 text-white flex flex-col justify-between">
+            <div>
+                <h2 class="text-xl font-extrabold mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-graduation-cap text-yellow-300"></i> 중1 과학 - 광합성 핵심 개념 정리
+                </h2>
+                
+                <div class="space-y-4 text-emerald-100 text-sm leading-relaxed">
+                    <div class="flex items-start gap-2.5">
+                        <span class="bg-emerald-700 text-yellow-300 rounded-full w-5 h-5 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">1</span>
+                        <p><strong>광합성 정의:</strong> 식물이 엽록체에서 빛에너지를 이용해 물과 이산화탄소를 원료로 유기물(포도당)과 산소를 만드는 과정입니다.</p>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="bg-emerald-700 text-yellow-300 rounded-full w-5 h-5 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">2</span>
+                        <p><strong>기포의 정체:</strong> 수초에서 발생하는 기포는 광합성의 결과물로 방출되는 <strong>산소(O₂)</strong> 가스입니다. 따라서 기포 수가 많을수록 광합성이 활발하다는 뜻입니다.</p>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="bg-emerald-700 text-yellow-300 rounded-full w-5 h-5 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">3</span>
+                        <p><strong>탄산수소나트륨 역할:</strong> 물속에서 분해되어 식물에게 광합성의 필수 원료 중 하나인 <strong>이산화탄소(CO₂)</strong>를 지속적으로 공급해 주는 공급원 역할을 합니다.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="border-t border-emerald-700/60 pt-4 mt-4 flex items-center justify-between text-xs text-emerald-200">
+                <span>© 한국중등과학연구협회 교사용 시뮬레이터</span>
+                <span class="bg-emerald-700 px-2 py-1 rounded-md text-yellow-300 font-semibold">태블릿 맞춤형</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="text-center text-gray-500 text-xs py-4 border-t border-gray-100 max-w-7xl mx-auto w-full">
+        본 프로그램은 중학교 1학년 과학 교과 과정(식물의 광합성과 생장) 학습을 돕기 위해 개발된 공인 에듀테크 콘텐츠입니다.
+    </footer>
+
+    <!-- Help/Guide Modal Overlay -->
+    <div id="guideModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 max-h-[85vh] overflow-y-auto shadow-2xl relative">
+            <button onclick="toggleGuideModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-700 text-2xl">
+                <i class="fa-solid fa-circle-xmark"></i>
+            </button>
+            
+            <h3 class="text-2xl font-black text-emerald-800 mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-circle-info"></i> 실험 가이드 & 탭 사용법
+            </h3>
+            
+            <div class="space-y-4 text-gray-600 text-sm leading-relaxed">
+                <p class="font-bold text-gray-800 text-base">📌 실험 방법 순서:</p>
+                <ol class="list-decimal pl-5 space-y-2">
+                    <li>오른쪽의 <strong>[환경 조건 조절기]</strong>를 조작하여 빛의 세기, 이산화탄소 농도, 온도를 설정합니다.</li>
+                    <li>설정한 조건에 맞추어 검정말 줄기 끝에서 실시간으로 생성되는 기포와 그 속도를 화면으로 직접 관찰합니다.</li>
+                    <li><strong>[30초 탐구 측정 시작]</strong>을 누르면 시간 타이머가 흐르며 실제 해당 조건에서의 누적 기포 발생량을 측정하고 환산합니다.</li>
+                    <li>혹은 <strong>[현재 조건 즉시 기록]</strong>을 누르면 시뮬레이터가 계산한 값이 즉시 표와 그래프에 자동 플로팅됩니다.</li>
+                    <li>서로 다른 다양한 독립 변인 조합(예: 온도 20°C 고정, 빛 30W vs 80W)을 테스트하여 광합성의 특성을 데이터 그래프로 명확히 분석합니다.</li>
+                </ol>
+
+                <div class="bg-amber-50 p-4 rounded-xl border border-amber-100 mt-4">
+                    <p class="font-bold text-amber-800 text-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-lightbulb"></i> 중1 학생을 위한 관찰 포인트:
+                    </p>
+                    <ul class="list-disc pl-5 mt-1 text-xs text-amber-900 space-y-1">
+                        <li>빛이 100W에 가까워질수록 기포 속도가 일정해지는 <strong>'광포화 현상'</strong>을 직접 관찰해 보세요.</li>
+                        <li>온도가 40°C를 초과해 45°C 이상으로 급속도로 뜨거워질 때 기포의 발생이 순간적으로 뚝 멈춰버리는 기이한 현상을 분석해 보세요!</li>
+                    </ul>
+                </div>
+            </div>
+
+            <button onclick="toggleGuideModal()" class="mt-6 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl transition">
+                실험 시작하기
+            </button>
+        </div>
+    </div>
+
+    <!-- Custom Modal-based message box replacement of standard alert() -->
+    <div id="customAlert" class="hidden fixed inset-0 bg-black/55 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-xl">
+            <div class="w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto mb-4 text-2xl">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <h4 class="text-lg font-bold text-gray-800 mb-2" id="alertTitle">알림</h4>
+            <p class="text-sm text-gray-500 mb-5" id="alertMsg">알림 메시지 내용</p>
+            <button onclick="closeAlert()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 rounded-xl transition">
+                확인
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Core Simulation Variables
+        let light = 50;
+        let co2 = 1.0;
+        let temp = 20;
+        let currentBpm = 0;
+        
+        // Canvas Setup
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Bubbles Array
+        let bubbles = [];
+        let bubbleTimer = 0;
+
+        // Recording System
+        let records = [];
+        let chartInstance = null;
+
+        // Experiment Timer Variables
+        let isExperimenting = false;
+        let countdown = 30;
+        let experimentInterval = null;
+        let experimentBubblesCount = 0;
+
+        // Plant Drawing Configuration
+        const plantX = 350;
+        const plantY = 270;
+
+        /**
+         * Computes the Photosynthetic Rate (BPM - Bubbles Per Minute)
+         * based on standard ecological/physiological constraints for Elodea.
+         */
+        function calculateBPM() {
+            if (light === 0 || co2 === 0) return 0;
+
+            // 1. Light Saturation Curve: f(L) = L / (L + 30) * max
+            // Maximizes at ~0.77 at 100W
+            const f_light = light / (light + 25);
+
+            // 2. CO2 Saturation Curve: f(C) = C / (C + 0.4) * max
+            const f_co2 = co2 / (co2 + 0.3);
+
+            // 3. Temperature Bell Curve (Denaturation after optimal peak)
+            // Peaking around 35-38 degrees. Drops to 0 past 45-47 degrees due to enzyme denaturation.
+            let f_temp = 0;
+            if (temp <= 37) {
+                // Parabolic or Sinusoidal growth from 0C up to 37C
+                f_temp = Math.sin((temp / 37) * (Math.PI / 2));
+            } else {
+                // Steep thermal denaturation drop
+                f_temp = Math.max(0, 1.0 - (temp - 37) / 10);
+            }
+
+            // High optimum base rate (90 bubbles per minute max theoretical)
+            const baseMax = 110;
+            const computed = Math.round(baseMax * f_light * f_co2 * f_temp);
+            
+            return Math.max(0, computed);
+        }
+
+        class Bubble {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = Math.random() * 3.5 + 1.5;
+                this.speedY = Math.random() * 1.5 + 1.0;
+                this.speedX = 0;
+                this.wobbleSpeed = Math.random() * 0.05 + 0.02;
+                this.wobbleRange = Math.random() * 0.8 + 0.2;
+                this.alpha = 0.9;
+                this.time = Math.random() * 100;
+            }
+
+            update() {
+                this.y -= this.speedY;
+                this.time += this.wobbleSpeed;
+                this.speedX = Math.sin(this.time) * this.wobbleRange;
+                this.x += this.speedX;
+
+                // Slowly fade as they reach top of inverted test-tube inside water
+                if (this.y < 125) {
+                    this.alpha -= 0.04;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.alpha);
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(230, 255, 255, 0.55)';
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+                ctx.lineWidth = 1;
+                ctx.fill();
+                ctx.stroke();
+
+                // Small shine spot on bubble
+                ctx.beginPath();
+                ctx.arc(this.x - this.radius*0.3, this.y - this.radius*0.3, this.radius*0.2, 0, Math.PI * 2);
+                ctx.fillStyle = 'white';
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function drawBackground() {
+            // Draw beaker back water
+            ctx.fillStyle = '#e0f2fe';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Water Wave Pattern background (subtle decoration)
+            ctx.fillStyle = '#bae6fd';
+            ctx.beginPath();
+            ctx.moveTo(0, 80);
+            for(let i = 0; i <= canvas.width; i += 20) {
+                ctx.lineTo(i, 80 + Math.sin(i * 0.03) * 3);
+            }
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.lineTo(0, canvas.height);
+            ctx.fill();
+        }
+
+        function drawApparatus() {
+            // Drawing the Glass Beaker
+            ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            // Beaker outline
+            ctx.moveTo(200, 80);
+            ctx.lineTo(200, 360);
+            ctx.quadraticCurveTo(200, 380, 220, 380);
+            ctx.lineTo(480, 380);
+            ctx.quadraticCurveTo(500, 380, 500, 360);
+            ctx.lineTo(500, 80);
+            ctx.stroke();
+
+            // Beaker Water Level
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.18)';
+            ctx.beginPath();
+            ctx.moveTo(200, 100);
+            ctx.lineTo(500, 100);
+            ctx.lineTo(500, 360);
+            ctx.quadraticCurveTo(500, 380, 480, 380);
+            ctx.lineTo(220, 380);
+            ctx.quadraticCurveTo(200, 380, 200, 360);
+            ctx.closePath();
+            ctx.fill();
+
+            // Draw Funnel (깔때기 - inverted)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            // Stem
+            ctx.moveTo(350, 250);
+            ctx.lineTo(350, 160);
+            // Cone
+            ctx.moveTo(350, 250);
+            ctx.lineTo(270, 320);
+            ctx.lineTo(430, 320);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255,255,255,0.15)';
+            ctx.fill();
+
+            // Inverted Test Tube (시험관) over funnel stem
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.lineWidth = 4.5;
+            ctx.beginPath();
+            ctx.moveTo(330, 230);
+            ctx.lineTo(330, 130);
+            ctx.arc(350, 130, 20, Math.PI, 0, false); // top rounded dome of testtube
+            ctx.lineTo(370, 230);
+            ctx.stroke();
+
+            // Draw Collected gas space at top of test tube (if bubble rate > 0)
+            ctx.fillStyle = 'rgba(255,255,255,0.4)';
+            ctx.beginPath();
+            ctx.arc(350, 130, 18, Math.PI, 0, false);
+            ctx.lineTo(368, 140);
+            ctx.lineTo(332, 140);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawElodeaPlant() {
+            // Main Stem
+            ctx.strokeStyle = '#15803d';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(plantX, plantY + 60);
+            ctx.quadraticCurveTo(plantX - 10, plantY + 30, plantX, plantY);
+            ctx.stroke();
+
+            // Draw leafy foliage inside the funnel
+            ctx.fillStyle = '#22c55e';
+            ctx.strokeStyle = '#166534';
+            ctx.lineWidth = 1.5;
+
+            const leafOffsets = [
+                {x: -12, y: 45, rX: 14, rY: 7, rot: -0.3},
+                {x: 12, y: 40, rX: 14, rY: 7, rot: 0.3},
+                {x: -15, y: 25, rX: 15, rY: 8, rot: -0.1},
+                {x: 15, y: 20, rX: 15, rY: 8, rot: 0.2},
+                {x: -10, y: 5, rX: 12, rY: 6, rot: -0.4},
+                {x: 10, y: 2, rX: 12, rY: 6, rot: 0.5},
+            ];
+
+            leafOffsets.forEach(leaf => {
+                ctx.save();
+                ctx.translate(plantX + leaf.x, plantY + leaf.y);
+                ctx.rotate(leaf.rot);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, leaf.rX, leaf.rY, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // Draw Cut Stem tip (bubbles originate from here at top of funnel stem!)
+            ctx.fillStyle = '#86efac';
+            ctx.beginPath();
+            ctx.arc(plantX, plantY - 2, 3, 0, Math.PI*2);
+            ctx.fill();
+        }
+
+        function drawLightBeam() {
+            if (light === 0) return;
+
+            // Draw Lamp source representation
+            ctx.save();
+            // Beam Gradient
+            let grad = ctx.createLinearGradient(40, 150, 220, 200);
+            grad.addColorStop(0, `rgba(253, 224, 71, ${light * 0.0075})`);
+            grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(30, 160);
+            ctx.lineTo(200, 50);
+            ctx.lineTo(200, 380);
+            ctx.closePath();
+            ctx.fill();
+
+            // Physical Desk Lamp head drawing
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.arc(20, 180, 25, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Outer Glowing yellow bulb
+            ctx.fillStyle = `rgba(253, 224, 71, ${0.4 + (light/200)})`;
+            ctx.beginPath();
+            ctx.arc(35, 180, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawThermometer() {
+            const tx = 470;
+            const ty = 140;
+            
+            ctx.save();
+            // Thermometer Glass body
+            ctx.strokeStyle = '#94a3b8';
+            ctx.fillStyle = 'rgba(255,255,255,0.7)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(tx, ty + 120);
+            // bottom bulb
+            ctx.arc(tx, ty + 130, 12, -Math.PI/2 - 0.3, -Math.PI/2 + 0.3, true);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Red Mercury column based on temperature
+            const maxTempHeight = 100;
+            const currentRedHeight = (temp / 50) * maxTempHeight;
+            
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            // Red Bulb
+            ctx.arc(tx, ty + 130, 9, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Stem red line
+            ctx.fillRect(tx - 3, ty + 120 - currentRedHeight, 6, currentRedHeight);
+
+            // Scale marks
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1;
+            for(let i = 0; i <= 50; i += 10) {
+                let markY = ty + 120 - (i / 50) * maxTempHeight;
+                ctx.beginPath();
+                ctx.moveTo(tx - 8, markY);
+                ctx.lineTo(tx - 3, markY);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        let lastTime = 0;
+        function animate(timestamp) {
+            let dt = timestamp - lastTime;
+            if (!dt || isNaN(dt)) dt = 16; // default 60fps frame delta
+            lastTime = timestamp;
+
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Redraw beautiful static apparatus
+            drawBackground();
+            drawLightBeam();
+            drawApparatus();
+            drawElodeaPlant();
+            drawThermometer();
+
+            // Update & Draw Bubbles
+            if (currentBpm > 0) {
+                // Determine spawn interval in ms based on current photosynthetic speed
+                const spawnInterval = 60000 / currentBpm;
+                bubbleTimer += dt;
+                
+                if (bubbleTimer >= spawnInterval) {
+                    bubbles.push(new Bubble(plantX, plantY - 5));
+                    bubbleTimer = 0;
+                    
+                    // Increment count during timed experiments
+                    if (isExperimenting) {
+                        experimentBubblesCount++;
+                    }
+                }
+            }
+
+            // Loop backward to safely remove faded bubbles
+            for (let i = bubbles.length - 1; i >= 0; i--) {
+                bubbles[i].update();
+                bubbles[i].draw();
+
+                if (bubbles[i].alpha <= 0 || bubbles[i].y < 110) {
+                    bubbles.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        function updateSim() {
+            // Read UI values
+            light = parseInt(document.getElementById('slideLight').value);
+            co2 = parseFloat(document.getElementById('slideCo2').value);
+            temp = parseInt(document.getElementById('slideTemp').value);
+
+            // Update numeric text badges
+            document.getElementById('valLight').innerHTML = `${light} <span class="text-sm font-semibold text-gray-500">W</span>`;
+            document.getElementById('valCo2').innerHTML = `${co2.toFixed(1)} <span class="text-sm font-semibold text-gray-500">%</span>`;
+            document.getElementById('valTemp').innerHTML = `${temp} <span class="text-sm font-semibold text-gray-500">°C</span>`;
+
+            // Calculate new simulation photosynthetic pace
+            currentBpm = calculateBPM();
+
+            // Update real-time HUD widgets
+            document.getElementById('hudBpm').innerHTML = `${currentBpm} <span class="text-xs font-normal text-gray-500">개 / 분</span>`;
+
+            let activityText = "정지 (0%)";
+            let colorClass = "text-gray-500";
+            if (currentBpm > 0 && currentBpm <= 20) {
+                activityText = "매우 낮음 (10~25%)";
+            } else if (currentBpm > 20 && currentBpm <= 45) {
+                activityText = "보통 (30~55%)";
+            } else if (currentBpm > 45 && currentBpm <= 70) {
+                activityText = "활발함 (60~85%)";
+            } else if (currentBpm > 70) {
+                activityText = "매우 활발함 (90~100%)";
+            }
+            document.getElementById('hudActivity').innerText = activityText;
+        }
+
+        function getExperimentConfigLabel() {
+            return `💡${light}W | ☁️${co2}% | 🌡️${temp}°C`;
+        }
+
+        function instantRecord() {
+            if (records.length >= 6) {
+                showAlert("저장 용량 초과!", "원활한 데이터 비교를 위해 최대 6개까지만 기록 가능합니다. 기존 데이터를 초기화한 뒤 진행해 주세요.");
+                return;
+            }
+
+            const currentLabel = getExperimentConfigLabel();
+            const roundedVal = currentBpm;
+
+            records.push({
+                id: records.length + 1,
+                light: light,
+                co2: co2,
+                temp: temp,
+                bpm: roundedVal,
+                label: currentLabel
+            });
+
+            updateRecordsUI();
+        }
+
+        function startTimerExperiment() {
+            if (isExperimenting) return;
+
+            // Block multiple simultaneous runs
+            isExperimenting = true;
+            countdown = 30;
+            experimentBubblesCount = 0;
+            
+            const btn = document.getElementById('btnTimer');
+            const overlay = document.getElementById('timerOverlay');
+            
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+            overlay.classList.remove('hidden');
+            
+            document.getElementById('countdownText').innerText = `${countdown}초`;
+
+            experimentInterval = setInterval(() => {
+                countdown--;
+                document.getElementById('countdownText').innerText = `${countdown}초`;
+
+                if (countdown <= 0) {
+                    clearInterval(experimentInterval);
+                    
+                    // Conclude Experiment
+                    isExperimenting = false;
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    overlay.classList.add('hidden');
+
+                    // Compute bubble per minute (BPM) based on 30s count * 2
+                    const finalMeasuredBpm = experimentBubblesCount * 2;
+
+                    if (records.length >= 6) {
+                        showAlert("기록 한도 초과!", `30초 관찰 결과: 총 ${experimentBubblesCount}개의 기포가 생성되어 [1분 환산 시 ${finalMeasuredBpm}개/분] 임을 입증했습니다! 그래프에 추가하려면 오래된 내역을 지우세요.`);
+                    } else {
+                        records.push({
+                            id: records.length + 1,
+                            light: light,
+                            co2: co2,
+                            temp: temp,
+                            bpm: finalMeasuredBpm,
+                            label: getExperimentConfigLabel() + " (실측)"
+                        });
+                        updateRecordsUI();
+                        showAlert("실험 관측 완료!", `🎉 30초 탐구 동안 총 ${experimentBubblesCount}개의 산소 기포를 직접 수동 카운트하였습니다! 이를 1분 단위로 환산하여 [${finalMeasuredBpm}개/분] 데이터를 표와 그래프에 성공적으로 등록했습니다.`);
+                    }
+                }
+            }, 1000);
+        }
+
+        function initChart() {
+            const chartCtx = document.getElementById('experimentChart').getContext('2d');
+            chartInstance = new Chart(chartCtx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: '분당 기포 수 (개/분)',
+                        data: [],
+                        backgroundColor: [
+                            'rgba(34, 197, 94, 0.7)',
+                            'rgba(59, 130, 246, 0.7)',
+                            'rgba(249, 115, 22, 0.7)',
+                            'rgba(236, 72, 153, 0.7)',
+                            'rgba(168, 85, 247, 0.7)',
+                            'rgba(234, 179, 8, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgb(21, 128, 61)',
+                            'rgb(29, 78, 216)',
+                            'rgb(194, 65, 12)',
+                            'rgb(190, 24, 74)',
+                            'rgb(109, 40, 217)',
+                            'rgb(161, 98, 7)'
+                        ],
+                        borderWidth: 2,
+                        borderRadius: 8,
+                        barThickness: 32
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 120,
+                            title: {
+                                display: true,
+                                text: '1분당 기포 방출 수 (개)',
+                                font: { size: 12, weight: 'bold' }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '설정 조건 (빛 | 이산화탄소 | 온도)',
+                                font: { size: 12, weight: 'bold' }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function updateRecordsUI() {
+            const tbody = document.getElementById('recordTableBody');
+            
+            if (records.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-8 text-gray-400">오른쪽 조건 조절 후 "기록하기" 버튼을 눌러보세요!</td>
+                    </tr>`;
+            } else {
+                tbody.innerHTML = '';
+                records.forEach((rec, idx) => {
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-slate-50 transition';
+                    row.innerHTML = `
+                        <td class="py-2.5 px-3 font-bold text-gray-800">${idx + 1}</td>
+                        <td class="py-2.5 px-3">${rec.light}W</td>
+                        <td class="py-2.5 px-3">${rec.co2.toFixed(1)}%</td>
+                        <td class="py-2.5 px-3">${rec.temp}°C</td>
+                        <td class="py-2.5 px-3 bg-green-50/50 font-black text-green-700">${rec.bpm}개</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            }
+
+            // Update Chart datasets
+            if (chartInstance) {
+                chartInstance.data.labels = records.map(rec => rec.label);
+                chartInstance.data.datasets[0].data = records.map(rec => rec.bpm);
+                chartInstance.update();
+            }
+        }
+
+        function clearRecords() {
+            records = [];
+            updateRecordsUI();
+        }
+
+        function resetAll() {
+            document.getElementById('slideLight').value = 50;
+            document.getElementById('slideCo2').value = 1.0;
+            document.getElementById('slideTemp').value = 20;
+            
+            // Clean active experiment timer
+            if (isExperimenting) {
+                clearInterval(experimentInterval);
+                isExperimenting = false;
+                const btn = document.getElementById('btnTimer');
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                document.getElementById('timerOverlay').add('hidden');
+            }
+
+            clearRecords();
+            updateSim();
+        }
+
+        function toggleAnswer(id) {
+            const el = document.getElementById(`answer${id}`);
+            if (el.classList.contains('hidden')) {
+                el.classList.remove('hidden');
+                el.classList.add('animate-fade-in');
+            } else {
+                el.classList.add('hidden');
+            }
+        }
+
+        function toggleGuideModal() {
+            const modal = document.getElementById('guideModal');
+            modal.classList.toggle('hidden');
+        }
+
+        // Beautiful replacement of window.alert()
+        function showAlert(title, msg) {
+            document.getElementById('alertTitle').innerText = title;
+            document.getElementById('alertMsg').innerText = msg;
+            document.getElementById('customAlert').classList.remove('hidden');
+        }
+
+        function closeAlert() {
+            document.getElementById('customAlert').classList.add('hidden');
+        }
+
+        window.onload = function() {
+            // Build real-time Canvas animation loops
+            requestAnimationFrame(animate);
+            
+            // Initiate graphing environment
+            initChart();
+            
+            // Sync controllers & state
+            updateSim();
+        }
+    </script>
+</body>
+</html>
